@@ -480,10 +480,12 @@ function fitCupName(el,name){
     var _gr=Math.floor(_rem/5),_rm=_rem%5,_th='';
     // Zeile 1: einmal "100" + je ein Strich pro Hundert
     if(_hun>0){
+      var _hcol='rgba(74,42,16,.92)',_hsw=1.1;
+      function _hvl(x1,y1,x2,y2){ return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+_hcol+'" stroke-width="'+_hsw+'" stroke-linecap="round"/>'; }
       var _hw=20+_hun*2.8+1;
-      var _hs='<svg width="'+_hw+'" height="8" viewBox="0 0 '+_hw+' 8" style="display:inline-block;vertical-align:top">';
-      _hs+='<text x="1" y="6.9" font-family="Georgia,serif" font-size="6.5" fill="'+_col+'" transform="rotate(-4,1,6.9)" style="letter-spacing:-.3px">100</text>';
-      for(var _h=0;_h<_hun;_h++){var _xb=20+_h*2.8,_hd=(_h%3===0)?.1:(_h%3===1)?-.07:.05; _hs+=_vl(_xb+_hd,_h%2?.2:.5,_xb-_hd*.4,_h%2?7.8:7.5);}
+      var _hs='<svg width="'+_hw+'" height="8" viewBox="0 0 '+_hw+' 8" style="display:inline-block;vertical-align:top;filter:drop-shadow(0 .5px 0 rgba(255,235,200,.25))">';
+      _hs+='<text x="1" y="6.9" font-family="Georgia,serif" font-size="6.5" font-weight="bold" fill="'+_hcol+'" transform="rotate(-4,1,6.9)" style="letter-spacing:-.3px">100</text>';
+      for(var _h=0;_h<_hun;_h++){var _xb=20+_h*2.8,_hd=(_h%3===0)?.1:(_h%3===1)?-.07:.05; _hs+=_hvl(_xb+_hd,_h%2?.2:.5,_xb-_hd*.4,_h%2?7.8:7.5);}
       _hs+='</svg>';
       _th+='<div style="display:flex;justify-content:center;gap:.5px;line-height:0;margin-top:1px">'+_hs+'</div>';
     }
