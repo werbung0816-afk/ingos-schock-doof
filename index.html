@@ -476,16 +476,25 @@ function fitCupName(el,name){
     function _mn(n2,g){ var w=n2*2.2+1.5,s='<svg width="'+w+'" height="8" viewBox="0 0 '+w+' 8" style="display:inline-block;vertical-align:top">';
       for(var i=0;i<n2;i++){var xb=1.0+i*2.2,d=(g*3+i)%3===0?.1:(g*3+i)%3===1?-.07:.05;
         s+=_vl(xb+d,i%2?.2:.5,xb-d*.4,i%2?7.8:7.5);} return s+'</svg>'; }
-    var _gr=Math.floor(_n/5),_rm=_n%5,_th='';
-    var _perRow=5; // 25 Striche pro Zeile
-    var _rows=Math.ceil((_gr+(_rm>0?1:0))/_perRow)||1;
+    var _hun=Math.floor(_n/100),_rem=_n%100;
+    var _gr=Math.floor(_rem/5),_rm=_rem%5,_th='';
+    // Zeile 1: einmal "100" + je ein Strich pro Hundert
+    if(_hun>0){
+      var _hw=20+_hun*2.8+1;
+      var _hs='<svg width="'+_hw+'" height="8" viewBox="0 0 '+_hw+' 8" style="display:inline-block;vertical-align:top">';
+      _hs+='<text x="1" y="6.9" font-family="Georgia,serif" font-size="6.5" fill="'+_col+'" transform="rotate(-4,1,6.9)" style="letter-spacing:-.3px">100</text>';
+      for(var _h=0;_h<_hun;_h++){var _xb=20+_h*2.8,_hd=(_h%3===0)?.1:(_h%3===1)?-.07:.05; _hs+=_vl(_xb+_hd,_h%2?.2:.5,_xb-_hd*.4,_h%2?7.8:7.5);}
+      _hs+='</svg>';
+      _th+='<div style="display:flex;justify-content:center;gap:.5px;line-height:0;margin-top:1px">'+_hs+'</div>';
+    }
+    // Folgezeilen: Rest normal in Fünfer-Gruppen
+    var _perRow=5;
+    var _rows=Math.ceil((_gr+(_rm>0?1:0))/_perRow)||(_rem>0?1:0);
     for(var _row=0;_row<_rows;_row++){
       _th+='<div style="display:flex;justify-content:center;gap:.5px;line-height:0;margin-top:1px">';
       var _gStart=_row*_perRow, _gEnd=Math.min((_row+1)*_perRow,_gr);
       for(var _g=_gStart;_g<_gEnd;_g++) _th+=_m5(_g);
-      // Rest-Striche in letzte Zeile wenn kein voller Gruppen-Block mehr folgt
       if(_rm>0&&_gEnd===_gr&&_gStart<_gr) _th+=_mn(_rm,_gr);
-      // Sonderfall: nur Rest-Striche, keine vollen Gruppen
       if(_row===0&&_gr===0&&_rm>0) _th+=_mn(_rm,0);
       _th+='</div>';
     }
