@@ -482,9 +482,9 @@ function fitCupName(el,name){
     if(_hun>0){
       var _hcol='rgba(74,42,16,.92)',_hsw=1.1;
       function _hvl(x1,y1,x2,y2){ return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+_hcol+'" stroke-width="'+_hsw+'" stroke-linecap="round"/>'; }
-      var _hw=20+_hun*2.8+1;
-      var _hs='<svg width="'+_hw+'" height="8" viewBox="0 0 '+_hw+' 8" style="display:inline-block;vertical-align:top;filter:drop-shadow(0 .5px 0 rgba(255,235,200,.25))">';
-      _hs+='<text x="1" y="6.9" font-family="Georgia,serif" font-size="6.5" font-weight="bold" fill="'+_hcol+'" transform="rotate(-4,1,6.9)" style="letter-spacing:-.3px">100</text>';
+      var _hw=24+_hun*2.8+1;
+      var _hs='<svg width="'+_hw+'" height="10" viewBox="0 0 '+_hw+' 10" style="display:inline-block;vertical-align:top;filter:drop-shadow(0 .5px 0 rgba(255,235,200,.25))">';
+      _hs+='<text x="1" y="8.5" font-family="Georgia,serif" font-size="8.5" font-weight="bold" fill="'+_hcol+'" transform="rotate(-4,1,8.5)" style="letter-spacing:-.3px">100</text>';
       for(var _h=0;_h<_hun;_h++){var _xb=20+_h*2.8,_hd=(_h%3===0)?.1:(_h%3===1)?-.07:.05; _hs+=_hvl(_xb+_hd,_h%2?.2:.5,_xb-_hd*.4,_h%2?7.8:7.5);}
       _hs+='</svg>';
       _th+='<div style="display:flex;justify-content:center;gap:.5px;line-height:0;margin-top:1px">'+_hs+'</div>';
@@ -854,7 +854,7 @@ async function animRoll(idx){
     for(let f=0;f<5;f++){ els.forEach((el)=>{ const i=Number(el.dataset.i); if(!ps.kept[i]) el.innerHTML=pips(rollDie()); }); await animSleep(70); } }
   else { await animSleep(420); }
   for(let i=0;i<3;i++){ if(!ps.kept[i]) ps.dice[i]=rollDie(); }
-  ps.throwNum++; ps.mustRoll=false; $('cup').classList.remove('shake'); renderDice(); $('thr').textContent=`Wurf ${ps.throwNum} / ${curMax()}`;
+  ps.throwNum++; ps.mustRoll=false; if(amHost&&ONLINE&&ROOM){try{var _kt=[ps.kept[0],ps.kept[1],ps.kept[2]],_dv=[ps.dice[0],ps.dice[1],ps.dice[2]],_dr=_kt.filter(function(k){return!k;}).length;ROOM.child('rollLog/throws').push({ts:Date.now(),half:String(G.half),round:G.round||0,player:G.players[idx].name,throwNum:ps.throwNum,diceRolled:_dr,dice:_dv,kept:_kt});}catch(_e){}} $('cup').classList.remove('shake'); renderDice(); $('thr').textContent=`Wurf ${ps.throwNum} / ${curMax()}`;
 }
 function canDrehen(ps){ if(ps.throwNum<1||ps.throwNum>=maxFor(ps))return false; return ps.dice.filter(d=>d===6).length>=2; }
 function doDrehen(idx){ const ps=G.playerStates[idx]; if(!canDrehen(ps))return; let conv=0;
@@ -939,7 +939,7 @@ function resolveRound(){
   ids.forEach(i=>{ const ps=G.playerStates[i]; if(!ps.combo){ if(ps.throwNum===0) ps.combo={type:'zahl',label:'(kein Wurf)',deckel:1,rank:0}; else ps.combo=evalDice(ps.dice,ps.throwNum||1); } ps.concealed=false; });
   let win=ids[0],lose=ids[0];
   ids.forEach(i=>{ if(sortKey(G.playerStates[i])>sortKey(G.playerStates[win]))win=i; if(sortKey(G.playerStates[i])<sortKey(G.playerStates[lose]))lose=i; });
-  const wc=G.playerStates[win].combo; let amountTxt;
+  const wc=G.playerStates[win].combo; let amountTxt; if(amHost&&ONLINE&&ROOM){try{ROOM.child('rollLog/rounds').push({ts:Date.now(),half:String(G.half),round:G.round||0,winnerName:G.players[win].name,winCombo:wc.type,winDeckel:wc.deckel,loserName:G.players[lose].name,players:G.turnOrder.map(function(i){var ps=G.playerStates[i];return{name:G.players[i].name,throws:ps.throwNum,dice:[ps.dice[0],ps.dice[1],ps.dice[2]],combo:ps.combo?ps.combo.type:'none'};})});}catch(_e){}}
   if(wc.type==='schockaus'){ G.players.forEach((p,k)=>{ if(k!==lose)p.lids=0; }); G.middleLids=0; G.players[lose].lids=TOTAL_LIDS; amountTxt='ALLE — volles Brett!'; G.soundCue={type:'schockaus',ts:Date.now()}; playJingle1(); triggerAusFlash(); }
   else { giveLids(lose,wc.deckel,win); amountTxt=wc.deckel+' Deckel'; }
   vibe(30);
@@ -1237,7 +1237,7 @@ function renderOverlays(){
 }
 
 /* ---------- Biersammler ---------- */
-function recordLoss(name){ if(!amHost)return; SZ.settled[name]=(SZ.settled[name]||0)+1; SZ.games=SZ.games||[]; SZ.games.push({loser:name,ts:Date.now()}); if(ONLINE){ try{ ROOM.child('biersammler').set(SZ); }catch(e){} } }
+function recordLoss(name){ if(!amHost)return; SZ.settled[name]=(SZ.settled[name]||0)+1; SZ.games=SZ.games||[]; SZ.games.push({loser:name,ts:Date.now()}); if(ONLINE&&ROOM){try{ROOM.child('rollLog/tallies').push({ts:Date.now(),player:name,total:SZ.settled[name]});}catch(_e){}} if(ONLINE){ try{ ROOM.child('biersammler').set(SZ); }catch(e){} } }
 function bierTotal(){ let n=0; for(const k in SZ.settled)n+=SZ.settled[k]; return n*0.5; }
 function renderBier(elId){ const el=$(elId); if(!el)return; const names=Object.keys(SZ.settled||{});
   if(!names.length){ el.innerHTML='<div class="sub" style="opacity:.55;font-size:.8rem">Noch keine Einträge.</div>'; return; }
@@ -1562,5 +1562,182 @@ if('serviceWorker' in navigator){
 <div id="chatMsg"></div>
 <div id="chatModal"><div class="chat-sheet"><div class="chat-sheet-top"><h3>Chat</h3><button id="cClose">&#x2715;</button></div><div class="chat-lbl">Schnell</div><div class="chat-pills" id="cQP"></div><div id="cRecentSec"><div class="chat-lbl">Zuletzt</div><div class="chat-pills" id="cRP"></div></div><div class="chat-lbl">Emoji</div><div class="chat-emojis" id="cER"></div><div class="chat-input-row"><button id="cMic" title="Spracheingabe">&#127908;</button><input id="cInput" placeholder="Nachricht…" maxlength="80" autocomplete="off"><button id="cSend">&#10148;</button></div></div></div>
 <div id="bierModal"><div class="bier-sheet"><button class="bier-close" id="bierClose">✕</button><h2>🍺 Biersammler</h2><div id="bierModalContent"></div></div></div>
+
+<script>
+(function(){
+  if(!/[?&]stats/.test(location.search)) return;
+  // Show stats view instead of game
+  document.addEventListener('DOMContentLoaded', function(){
+    document.body.innerHTML = '<div id="statsApp" style="max-width:700px;margin:0 auto;padding:16px;font-family:system-ui,sans-serif;color:#eee;background:#1a1008;min-height:100vh"></div>';
+    var app = document.getElementById('statsApp');
+    app.innerHTML = '<h2 style="color:#f0c060;margin:0 0 8px">📊 Würfelstatistik</h2><p style="color:#a88;font-size:.85rem">Lädt…</p>';
+
+    // Mathematical expectations for 3-dice rolls
+    var EXPECTED = {
+      schockaus: 1/216*100,        // 1-1-1: 1/216
+      schock: (3*5*3)/216*100,     // two 1s + other: C(3,2)*5*3 arrangements? Actually:
+      // Exact: exactly two 1s → dice positions: 3 choices for non-1 die × 5 values (2-6) = 15, but 1-1-x where x≠1 = 3 arrangements each: 3*5=15 combos → 15/216
+      // three 1s already counted as schockaus
+      // Let's use precise counts
+    };
+
+    // Precise combo probability (3 dice, sorted):
+    // Total outcomes: 216
+    // schockaus (1,1,1): 1 → 1/216 = 0.46%
+    // schock (two 1s, one non-1): 3 positions * 5 values = 15 → 15/216 = 6.94%
+    //   of which schock-doof (1,1,2): 3 arrangements = 3/216 = 1.39%
+    // general (three of a kind, not 1,1,1): 5 values (2-6) * 1 = 5 → 5/216 = 2.31%
+    // strasse (consecutive): (1,2,3),(2,3,4),(3,4,5),(4,5,6) each has 3! = 6 arrangements → 4*6=24 → 24/216 = 11.11%
+    //   BUT: (1,2,3) overlaps with schockaus? No — schockaus is (1,1,1); strasse (1,2,3) is fine
+    //   However in game code schockaus check comes FIRST so (1,1,1) never reaches strasse check
+    //   (1,2,3) is strasse unless overridden — it IS a strasse in this game
+    // zahl: everything else = 216 - 1 - 15 - 5 - 24 = 171 → 171/216 = 79.17%
+
+    var EXP_PCT = {
+      schockaus: (1/216*100).toFixed(2),
+      schock:    (15/216*100).toFixed(2),
+      general:   (5/216*100).toFixed(2),
+      strasse:   (24/216*100).toFixed(2),
+      zahl:      (171/216*100).toFixed(2)
+    };
+    var LABELS = {
+      schockaus:'Schock Aus',schock:'Schock',general:'General',strasse:'Straße',zahl:'Zahl'
+    };
+    var ORDER = ['schockaus','schock','general','strasse','zahl'];
+
+    // Load Firebase config from main page's inline config
+    // We'll read from window.FBCFG if defined, else try to find it
+    function loadData(){
+      if(!window.firebase){
+        app.innerHTML='<p style="color:red">Firebase nicht geladen. Öffne die Seite zuerst normal, dann hänge ?stats an die URL.</p>';
+        return;
+      }
+      var db = firebase.database();
+      var roomMatch = location.hash.match(/#([A-Z0-9]+)/) || [];
+      // Try to read all rollLog data
+      var refPath = 'rollLog';
+      if(roomMatch[1]) refPath = 'rooms/'+roomMatch[1]+'/rollLog';
+      db.ref(refPath).once('value').then(function(snap){
+        var data = snap.val();
+        render(data);
+      }).catch(function(e){
+        // Try without room prefix
+        db.ref('rollLog').once('value').then(function(snap){
+          render(snap.val());
+        }).catch(function(e2){
+          app.innerHTML='<p style="color:red">Fehler beim Laden: '+e2.message+'</p>';
+        });
+      });
+    }
+
+    function render(data){
+      if(!data){ app.innerHTML='<h2 style="color:#f0c060">📊 Würfelstatistik</h2><p style="color:#a88">Noch keine Daten. Spielt mindestens 10 Spiele!</p>'; return; }
+
+      // Aggregate throws
+      var comboCounts = {schockaus:0,schock:0,general:0,strasse:0,zahl:0};
+      var throwCount = 0, diceRolledTotal = 0;
+      var playerThrows = {};
+
+      var throws = data.throws || {};
+      Object.values(throws).forEach(function(t){
+        throwCount++;
+        diceRolledTotal += (t.diceRolled||3);
+        if(t.player) playerThrows[t.player] = (playerThrows[t.player]||0)+1;
+      });
+
+      var roundCount = 0, winCombos = {schockaus:0,schock:0,general:0,strasse:0,zahl:0};
+      var rounds = data.rounds || {};
+      Object.values(rounds).forEach(function(r){
+        roundCount++;
+        if(r.winCombo && winCombos.hasOwnProperty(r.winCombo)) winCombos[r.winCombo]++;
+        // also count per-player final combos
+        if(r.players) r.players.forEach(function(p){
+          if(p.combo && comboCounts.hasOwnProperty(p.combo)) comboCounts[p.combo]++;
+        });
+      });
+
+      var tallyCount = 0;
+      var tallies = data.tallies || {};
+      Object.values(tallies).forEach(function(){ tallyCount++; });
+
+      var total = Object.values(comboCounts).reduce(function(a,b){return a+b;},0);
+      var totalWins = Object.values(winCombos).reduce(function(a,b){return a+b;},0);
+
+      var html = '<h2 style="color:#f0c060;margin:0 0 12px">📊 Würfelstatistik</h2>';
+      html += '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">';
+      html += stat('Runden', roundCount);
+      html += stat('Würfe gesamt', throwCount);
+      html += stat('Ø Würfel/Wurf', throwCount ? (diceRolledTotal/throwCount).toFixed(2) : '-');
+      html += stat('Striche vergeben', tallyCount);
+      html += '</div>';
+
+      // Winning combo table
+      html += '<h3 style="color:#c8a050;margin:0 0 6px">Gewinner-Kombos (Siegwurf)</h3>';
+      html += comboTable(winCombos, totalWins);
+
+      // All player final combos
+      html += '<h3 style="color:#c8a050;margin:16px 0 6px">Alle Endwürfe (jeder Spieler)</h3>';
+      html += comboTable(comboCounts, total);
+
+      // Per-player throw counts
+      var pnames = Object.keys(playerThrows).sort(function(a,b){return playerThrows[b]-playerThrows[a];});
+      if(pnames.length > 0){
+        html += '<h3 style="color:#c8a050;margin:16px 0 6px">Würfe pro Spieler</h3>';
+        html += '<table style="width:100%;border-collapse:collapse;font-size:.85rem">';
+        html += '<tr style="color:#a88"><th style="text-align:left;padding:3px 8px">Spieler</th><th style="text-align:right;padding:3px 8px">Würfe</th></tr>';
+        pnames.forEach(function(p){
+          html += '<tr><td style="padding:3px 8px;border-top:1px solid #333">'+esc(p)+'</td><td style="text-align:right;padding:3px 8px;border-top:1px solid #333">'+playerThrows[p]+'</td></tr>';
+        });
+        html += '</table>';
+      }
+
+      html += '<p style="color:#665;font-size:.75rem;margin-top:20px">Daten aus Firebase /rollLog — akkumuliert über alle Spiele</p>';
+      app.innerHTML = html;
+    }
+
+    function stat(label, val){
+      return '<div style="background:#2a1a08;border-radius:8px;padding:10px 16px;min-width:100px">'
+           + '<div style="color:#a88;font-size:.72rem">'+label+'</div>'
+           + '<div style="color:#f0c060;font-size:1.5rem;font-weight:700">'+val+'</div>'
+           + '</div>';
+    }
+
+    function comboTable(counts, total){
+      var html = '<table style="width:100%;border-collapse:collapse;font-size:.85rem">';
+      html += '<tr style="color:#a88"><th style="text-align:left;padding:3px 8px">Kombo</th>'
+            + '<th style="text-align:right;padding:3px 8px">Beobachtet</th>'
+            + '<th style="text-align:right;padding:3px 8px">%</th>'
+            + '<th style="text-align:right;padding:3px 8px">Erwartet %</th>'
+            + '<th style="text-align:right;padding:3px 8px">Δ</th></tr>';
+      ORDER.forEach(function(k){
+        var n = counts[k]||0;
+        var obs = total ? (n/total*100) : 0;
+        var exp = parseFloat(EXP_PCT[k]);
+        var delta = (obs - exp).toFixed(2);
+        var dcolor = Math.abs(obs-exp)<1 ? '#8a8' : (obs>exp ? '#e86' : '#68e');
+        html += '<tr><td style="padding:4px 8px;border-top:1px solid #2a2018">'+LABELS[k]+'</td>'
+              + '<td style="text-align:right;padding:4px 8px;border-top:1px solid #2a2018">'+n+'</td>'
+              + '<td style="text-align:right;padding:4px 8px;border-top:1px solid #2a2018">'+(total?obs.toFixed(1):'–')+'%</td>'
+              + '<td style="text-align:right;padding:4px 8px;border-top:1px solid #2a2018;color:#888">'+exp+'%</td>'
+              + '<td style="text-align:right;padding:4px 8px;border-top:1px solid #2a2018;color:'+dcolor+'">'+delta+'%</td>'
+              + '</tr>';
+      });
+      html += '</table>';
+      return html;
+    }
+
+    function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+    // Wait for Firebase to be available
+    var tries = 0;
+    var t = setInterval(function(){
+      tries++;
+      if(window.firebase){ clearInterval(t); loadData(); }
+      else if(tries>40){ clearInterval(t); app.innerHTML='<p style="color:red">Firebase nicht gefunden.</p>'; }
+    }, 150);
+  });
+})();
+</script>
+
 </body>
 </html>
