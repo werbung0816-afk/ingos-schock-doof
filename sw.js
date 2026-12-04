@@ -1,6 +1,6 @@
 // Schock Doof – Service Worker
 // Cache-Name hochzählen → alter Cache wird beim nächsten Start verworfen
-const CACHE_NAME = 'schockdoof-v5992';
+const CACHE_NAME = 'schockdoof-v5993';
 
 const SHELL_ASSETS = [
   './',
