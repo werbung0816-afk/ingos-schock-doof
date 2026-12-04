@@ -1195,12 +1195,12 @@ function renderPlayers(){
     card.innerHTML=`<div class="cnt" style="color:${col}">${p.lids}</div>
       <div class="nm" style="color:${col}">${G.marker===i&&G.half!=='finale'?'🔖 ':''}${p.name}${p.isAI?' <span class="ai">(KI)</span>':''}</div>
       <div class="turnflag" style="color:${col}">${(()=>{
-        if(!isTurn) return \'\';
+        if(!isTurn) return "";
         const isFirst=(!G.turnOrder||G.turnPtr===0||G.turnPtr==null);
-        if(isFirst) return meCard?\'du bist dran ✦\':(p.isAI?\'würfelt…\':\'ist dran…\');
-        const fp=G.turnOrder&&G.players[G.turnOrder[0]]?G.players[G.turnOrder[0]].name:\'\';
-        const sfx=fp?\' · \'+fp+\' hat vorgelegt\':\'\';
-        return meCard?(\'du bist dran ✦\'+sfx):(p.isAI?\'würfelt…\'+sfx:\'ist dran…\'+sfx);
+        if(isFirst) return meCard?"du bist dran ✶":(p.isAI?"würfelt…":"ist dran…");
+        const fp=G.turnOrder&&G.players[G.turnOrder[0]]?G.players[G.turnOrder[0]].name:"";
+        const sfx=fp?" · "+fp+" hat vorgelegt":"";
+        return meCard?("du bist dran ✶"+sfx):(p.isAI?"würfelt…"+sfx:"ist dran…"+sfx);
       })()}</div>
       <div class="lids" style="justify-content:center">${lids}</div>${mini}${hid}<div class="res" style="color:${col}">${res}</div>`;
     box.appendChild(card);
