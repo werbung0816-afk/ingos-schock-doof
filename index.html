@@ -1176,7 +1176,7 @@ function renderPhase(){ renderMitteBox(); let l='1. Hälfte'; if(G.half===2)l='2
 function renderPlayers(){
   const box=$('players'); box.innerHTML='';
   // #16: kompakter Modus bei 3+ aktiven Spielern
-  var activeCt=G.players.filter(function(p){return !p.left;}).length;
+  var activeCt=G&&G.players?G.players.filter(function(p){return !p.left;}).length:0;
   box.classList.toggle('compact', activeCt>=3);
   G.players.forEach((p,i)=>{
     if(G.half==='finale'&&G.finalists&&G.finalists.length&&!G.finalists.includes(i)) return; if(p.left) return;
