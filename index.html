@@ -45,7 +45,7 @@ body{
 .screen{display:none;animation:fade .35s ease}
 .screen.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.grad{background:linear-gradient(90deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+.grad{background:linear-gradient(90deg,#ffe26b,var(--gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
 
 /* ---------- Header / Logo ---------- */
 .brand{display:flex;align-items:center;gap:14px;justify-content:center;margin:4px 0 12px;text-align:center}
@@ -273,7 +273,7 @@ body{-webkit-user-select:none;user-select:none}
 
 #bierModal{display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);align-items:flex-end;justify-content:center;padding:0}
 #bierModal.on{display:flex}
-.bier-sheet{background:linear-gradient(170deg,#0e2060,#07000f);border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:80vh;overflow-y:auto;padding:20px 18px 32px;border-top:1px solid rgba(255,255,255,.15)}
+.bier-sheet{background:linear-gradient(170deg,#0e2060,#07000f);border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:92dvh;overflow-y:auto;padding:20px 18px 32px;border-top:1px solid rgba(255,255,255,.15)}
 .bier-sheet h2{text-align:center;font-size:1rem;letter-spacing:.2em;text-transform:uppercase;color:var(--pink-soft);margin-bottom:14px}
 .bier-close{float:right;background:none;border:none;color:rgba(255,255,255,.5);font-size:1.4rem;cursor:pointer;margin-top:-4px}
 #lobby.on{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;padding:24px 16px;box-sizing:border-box}
@@ -303,7 +303,7 @@ body{-webkit-user-select:none;user-select:none}
 .chat-comment{font-size:.88rem;font-weight:400;color:rgba(255,255,255,.8);display:block}
 #chatModal{display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);align-items:flex-end;justify-content:center}
 #chatModal.on{display:flex}
-.chat-sheet{background:linear-gradient(170deg,#0e1f60,#07000f);border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:80vh;overflow-y:auto;padding:14px 16px 32px;border-top:1px solid rgba(255,255,255,.13);display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
+.chat-sheet{background:linear-gradient(170deg,#0e1f60,#07000f);border-radius:20px 20px 0 0;width:100%;max-width:480px;max-height:92dvh;overflow-y:auto;padding:14px 16px 32px;border-top:1px solid rgba(255,255,255,.13);display:flex;flex-direction:column;gap:10px;box-sizing:border-box}
 .chat-sheet-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px}
 .chat-sheet-top h3{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.45);margin:0}
 #cClose{background:none;border:none;color:rgba(255,255,255,.65);font-size:1.6rem;cursor:pointer;padding:4px 8px;line-height:1;border-radius:8px}
@@ -412,7 +412,7 @@ body{-webkit-user-select:none;user-select:none}
     <div class="ghead">
       <div style="display:flex;gap:4px"><button class="icon-btn" id="homeBtn" title="Lobby">⌂</button><button class="icon-btn" id="chatBtn" title="Chat" style="font-size:.82rem;opacity:.42">💬</button></div>
       <div class="mid">
-        <div id="phaseRow" style="display:flex;align-items:center;justify-content:center;gap:6px"><div class="ph grad" id="phaseLabel">Hälfte 1</div><div id="sessScoreBox" style="font-size:.68rem;color:var(--gold);font-weight:700;letter-spacing:.03em;line-height:1"></div></div>
+        <div id="phaseRow" style="display:flex;align-items:center;justify-content:center;gap:6px"><div class="ph grad" id="phaseLabel">Hälfte 1</div><div id="sessScoreBox" style="font-size:clamp(.9rem,4vw,1.2rem);color:var(--gold);font-weight:900;letter-spacing:.03em;line-height:1"></div></div>
         <div id="middleBox" style="display:flex;flex-direction:column;align-items:center;background:rgba(255,212,0,.08);border:1px solid rgba(255,212,0,.3);border-radius:12px;padding:4px 8px"><span class="num" id="middleNum" style="font-weight:900;color:var(--gold);font-size:1.2rem">13</span><div id="middleLids" class="lids" style="justify-content:center;margin-top:2px"></div></div>
       </div>
       <button class="icon-btn" id="resyncBtn" title="Festhänger beheben">↺</button>
@@ -1161,13 +1161,16 @@ function renderPhase(){ renderMitteBox(); let l='1. Hälfte'; if(G.half===2)l='2
   // #4 Spielzähler
   var sb=document.getElementById('sessScoreBox');
   if(sb){
-    var show=localStorage.getItem('sd_sess_show')==='1';
+    var show=localStorage.getItem('sd_sess_show')!=='0';
     var bx=document.getElementById('sessBox'); if(bx) bx.textContent=show?'✓':'';
     if(show&&G){
       var sc=_getSess().scores;
-      var realPlayers=G.players.filter(function(p){return !p.isAI&&!p.left;});
-      if(realPlayers.length>0){
-        var txt=realPlayers.slice(0,3).map(function(p){ var n=realPlayers.length>=3?p.name.slice(0,3):p.name; return n+' '+(sc[p.name]||0); }).join(' · ');
+      var allPl=G.players;
+      var hostName=G.hostIdx!=null&&allPl[G.hostIdx]?allPl[G.hostIdx].name:'';
+      var scorePlayers=allPl.filter(function(p){return !p.left;});
+      scorePlayers.sort(function(a,b){if(a.name===hostName)return -1;if(b.name===hostName)return 1;return 0;});
+      if(scorePlayers.length>0){
+        var txt=scorePlayers.slice(0,3).map(function(p){return (sc[p.name]||0);}).join(':');
         sb.textContent=txt;
       } else { sb.textContent=''; }
     } else { sb.textContent=''; }
@@ -1200,7 +1203,8 @@ function renderPlayers(){
         if(isFirst) return meCard?"du bist dran ✶":(p.isAI?"würfelt…":"ist dran…");
         const fp=G.turnOrder&&G.players[G.turnOrder[0]]?G.players[G.turnOrder[0]].name:"";
         const sfx=fp?" · "+fp+" hat vorgelegt":"";
-        return meCard?("du bist dran ✶"+sfx):(p.isAI?"würfelt…"+sfx:"ist dran…"+sfx);
+    if(meCard) return sfx?"✶"+sfx:"du bist dran ✶";
+        return p.isAI?"würfelt…"+sfx:"ist dran…"+sfx;
       })()}</div>
       <div class="lids" style="justify-content:center">${lids}</div>${mini}${hid}<div class="res" style="color:${col}">${res}</div>`;
     box.appendChild(card);
@@ -1293,8 +1297,26 @@ function renderBier(elId){ const el=$(elId); if(!el)return; const names=Object.k
       h+=`<div class="bier-row"><span>Gleichstand</span><span class="amt">0 Wolters</span></div>`;
     }
   } else {
-    names.sort((a,b)=>SZ.settled[b]-SZ.settled[a]).forEach(n=>{ const l=SZ.settled[n]; h+=`<div class="bier-row"><span>${n}<span class="sub"> · ${l}x verloren</span></span><span class="amt">${l} Wolter${l===1?'':'s'}</span></div>`; });
-    h+=`<div class="bier-tot">Gesamt: ${bierTotal()} Wolters</div>`;
+    names.sort((a,b)=>SZ.settled[b]-SZ.settled[a]).forEach(n=>{ const l=SZ.settled[n]; h+=`<div class="bier-row"><span>${n}<span class="sub"> · ${l}x verloren</span></span></div>`; });
+    // Minimum-Settlement
+    const tot=names.reduce((s,n)=>s+SZ.settled[n],0), mean=tot/names.length;
+    const nets={}; names.forEach(n=>{nets[n]=SZ.settled[n]-mean;});
+    const dRem={},cRem={};
+    const debQ=names.filter(n=>nets[n]>0.5).sort((a,b)=>nets[b]-nets[a]);
+    const credQ=names.filter(n=>nets[n]<-0.5).sort((a,b)=>nets[a]-nets[b]);
+    debQ.forEach(n=>dRem[n]=nets[n]); credQ.forEach(n=>cRem[n]=-nets[n]);
+    const transfers=[]; const dq=[...debQ],cq=[...credQ];
+    while(dq.length&&cq.length){
+      const di=dq[0],ci=cq[0],amt=Math.min(dRem[di],cRem[ci]);
+      if(amt>=0.5) transfers.push({from:di,to:ci,amt:Math.round(amt)});
+      dRem[di]-=amt; cRem[ci]-=amt;
+      if(dRem[di]<0.5) dq.shift(); if(cRem[ci]<0.5) cq.shift();
+    }
+    if(transfers.length){
+      h+='<div class="bier-tot" style="font-size:.72rem;color:rgba(255,255,255,.55);text-align:left;border-top:1px solid rgba(255,255,255,.12);margin-top:4px;padding-top:4px">';
+      transfers.forEach(t=>{h+=`${t.from} → ${t.to}: ${t.amt} Wolter${t.amt===1?'':'s'}<br>`;});
+      h+='</div>';
+    }
   }
   el.innerHTML=h; }
 
@@ -1371,7 +1393,7 @@ document.addEventListener('click',e=>{
 });
 var _st=document.getElementById('sessToggle');
 if(_st) _st.addEventListener('click',function(){
-  var cur=localStorage.getItem('sd_sess_show')==='1';
+  var cur=localStorage.getItem('sd_sess_show')!=='0';
   localStorage.setItem('sd_sess_show',cur?'0':'1');
   renderPhase();
 });
