@@ -412,7 +412,7 @@ body{-webkit-user-select:none;user-select:none}
     <div class="ghead">
       <div style="display:flex;gap:4px"><button class="icon-btn" id="homeBtn" title="Lobby">⌂</button><button class="icon-btn" id="chatBtn" title="Chat" style="font-size:.82rem;opacity:.42">💬</button></div>
       <div class="mid">
-        <div id="phaseRow" style="display:flex;align-items:center;justify-content:center;gap:6px"><div class="ph grad" id="phaseLabel">Hälfte 1</div><div id="sessScoreBox" style="font-size:clamp(.9rem,4vw,1.2rem);color:var(--gold);font-weight:900;letter-spacing:.03em;line-height:1"></div></div>
+        <div id="phaseRow" style="display:flex;align-items:center;justify-content:center;gap:6px"><div class="ph" id="phaseLabel" style="color:var(--gold)">Hälfte 1</div><div id="sessScoreBox" style="font-size:clamp(.9rem,4vw,1.2rem);color:var(--gold);font-weight:900;letter-spacing:.03em;line-height:1"></div></div>
         <div id="middleBox" style="display:flex;flex-direction:column;align-items:center;background:rgba(255,212,0,.08);border:1px solid rgba(255,212,0,.3);border-radius:12px;padding:4px 8px"><span class="num" id="middleNum" style="font-weight:900;color:var(--gold);font-size:1.2rem">13</span><div id="middleLids" class="lids" style="justify-content:center;margin-top:2px"></div></div>
       </div>
       <button class="icon-btn" id="resyncBtn" title="Festhänger beheben">↺</button>
@@ -433,7 +433,7 @@ body{-webkit-user-select:none;user-select:none}
 
     <div class="foot" style="display:flex;align-items:center;justify-content:center;gap:12px;opacity:.65">
       <span id="kaiserToggle" class="kaiser-toggle" style="cursor:pointer"><span id="kaiserBox" style="width:13px;height:13px;border-radius:3px;border:1.5px solid rgba(255,207,92,.5);display:inline-grid;place-items:center;font-size:.6rem"></span> 👑 Kaiserrunde</span>
-      <span id="sessToggle" style="display:inline-flex;align-items:center;gap:.3rem;padding:4px 8px;border-radius:9px;font-size:.73rem;font-weight:600;color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);cursor:pointer"><span id="sessBox" style="width:13px;height:13px;border-radius:3px;border:1.5px solid rgba(255,207,92,.5);display:inline-grid;place-items:center;font-size:.6rem"></span> 🏆 Spielstand</span>
+      <span id="sessToggle" style="display:inline-flex;align-items:center;gap:.3rem;padding:4px 8px;border-radius:9px;font-size:.73rem;font-weight:600;color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);cursor:pointer"><span id="sessBox" style="width:13px;height:13px;border-radius:3px;border:1.5px solid rgba(255,207,92,.5);display:inline-grid;place-items:center;font-size:.6rem"></span> Best of 5</span>
       <span id="bierBtnGame" style="display:inline-flex;align-items:center;gap:.3rem;padding:4px 8px;border-radius:9px;font-size:.73rem;font-weight:600;color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);cursor:pointer">🍺 Biersammler</span>
     </div>
   <div id="spectatorBar"><span class="spec-lbl">👁 Du schaust zu</span><button class="spec-btn" id="joinNextBtn">Beim nächsten Spiel mitspielen</button></div>
@@ -905,7 +905,7 @@ async function aiTurn(){
     if(ps.throwNum>=maxFor(ps)) break;
     if(canDrehen(ps)){ doDrehen(idx); renderDice(); pushState(); await sleep(480); continue; }
     const cc=evalDice(ps.dice,ps.throwNum);
-    if(cc.rank<2050000 && opponentGuaranteesSchockOrBetter(idx)){
+    if(cc.rank<kiGetRollThreshold() && opponentGuaranteesSchockOrBetter(idx)){
       // Aktuelles Ergebnis verliert ohnehin gegen einen sichtbar garantierten Gegner-Schock — alles neu versuchen
       ps.kept=[false,false,false]; await sleep(480); continue;
     }
@@ -999,8 +999,13 @@ function onGameComplete(loserIdx,extra,isDoubleLoss){
   let kind='normal';
   if(G.kaiserrunde){ G.kaiserGamesPlayed++; if(G.kaiserGamesPlayed===1)kind='handoff'; else if(G.kaiserGamesPlayed>=2)kind='final'; }
   G.phase=(kind==='final')?'kaiserover':'gameover';
-  const winnerIdx=G.players.reduce((best,_,i)=>i!==loserIdx&&!G.players[i].isAI?i:best,-1);
+  const winnerIdx=G.players.reduce((best,_,i)=>i!==loserIdx?i:best,-1);
   if(winnerIdx>=0&&!isTestName(G.players[winnerIdx].name)) addSessWin(G.players[winnerIdx].name);
+  // KI-Lernmodul: menschlichen Spielstil aufzeichnen
+  const _humanIdx=G.players.findIndex(p=>!p.isAI);
+  if(_humanIdx>=0&&G.playerStates[_humanIdx]&&G.playerStates[_humanIdx].combo){
+    kiLearnTrackHuman(G.playerStates[_humanIdx].combo.rank);
+  }
   const winLine=(kind==='final')?'👑 KAISERRUNDE VORBEI!':(isDoubleLoss?pick(DOUBLE_LOSS_LINES):pick(LOSER_LINES));
   G.over={loser:loserIdx,winner:winnerIdx>=0?winnerIdx:null,extra:extra||'',kind,comment:winLine,showBier};
   const _sp=G.players.filter(p=>!isTestName(p.name)).map(p=>p.name);
@@ -1170,8 +1175,14 @@ function renderPhase(){ renderMitteBox(); let l='1. Hälfte'; if(G.half===2)l='2
       var scorePlayers=allPl.filter(function(p){return !p.left;});
       scorePlayers.sort(function(a,b){if(a.name===hostName)return -1;if(b.name===hostName)return 1;return 0;});
       if(scorePlayers.length>0){
+        var isBo5=localStorage.getItem('sd_sess_show')!=='0';
+        var maxWins=scorePlayers.reduce(function(mx,p){return Math.max(mx,sc[p.name]||0);},0);
+        var bo5Done=isBo5&&maxWins>=3;
         var txt=scorePlayers.slice(0,3).map(function(p){return (sc[p.name]||0);}).join(':');
-        sb.textContent=txt;
+        if(bo5Done){
+          var winnerP=scorePlayers.find(function(p){return (sc[p.name]||0)>=3;});
+          sb.textContent=txt+' 🏆';
+        } else { sb.textContent=txt; }
       } else { sb.textContent=''; }
     } else { sb.textContent=''; }
   }
@@ -1298,25 +1309,6 @@ function renderBier(elId){ const el=$(elId); if(!el)return; const names=Object.k
     }
   } else {
     names.sort((a,b)=>SZ.settled[b]-SZ.settled[a]).forEach(n=>{ const l=SZ.settled[n]; h+=`<div class="bier-row"><span>${n}<span class="sub"> · ${l}x verloren</span></span></div>`; });
-    // Minimum-Settlement
-    const tot=names.reduce((s,n)=>s+SZ.settled[n],0), mean=tot/names.length;
-    const nets={}; names.forEach(n=>{nets[n]=SZ.settled[n]-mean;});
-    const dRem={},cRem={};
-    const debQ=names.filter(n=>nets[n]>0.5).sort((a,b)=>nets[b]-nets[a]);
-    const credQ=names.filter(n=>nets[n]<-0.5).sort((a,b)=>nets[a]-nets[b]);
-    debQ.forEach(n=>dRem[n]=nets[n]); credQ.forEach(n=>cRem[n]=-nets[n]);
-    const transfers=[]; const dq=[...debQ],cq=[...credQ];
-    while(dq.length&&cq.length){
-      const di=dq[0],ci=cq[0],amt=Math.min(dRem[di],cRem[ci]);
-      if(amt>=0.5) transfers.push({from:di,to:ci,amt:Math.round(amt)});
-      dRem[di]-=amt; cRem[ci]-=amt;
-      if(dRem[di]<0.5) dq.shift(); if(cRem[ci]<0.5) cq.shift();
-    }
-    if(transfers.length){
-      h+='<div class="bier-tot" style="font-size:.72rem;color:rgba(255,255,255,.55);text-align:left;border-top:1px solid rgba(255,255,255,.12);margin-top:4px;padding-top:4px">';
-      transfers.forEach(t=>{h+=`${t.from} → ${t.to}: ${t.amt} Wolter${t.amt===1?'':'s'}<br>`;});
-      h+='</div>';
-    }
   }
   el.innerHTML=h; }
 
@@ -1637,6 +1629,31 @@ function addSessWin(name){
   if(!name||isTestName(name)) return;
   const d=_getSess(); d.scores[name]=(d.scores[name]||0)+1;
   try{ localStorage.setItem(_SESS_KEY,JSON.stringify(d)); }catch(e){}
+}
+
+// === KI-Lernmodul: merkt sich menschliche Spielstärke ===
+const _KI_LEARN_KEY='sd_ki_learn';
+function _getKiLearn(){
+  try{ const d=JSON.parse(localStorage.getItem(_KI_LEARN_KEY)||'{}');
+    return {ranks:Array.isArray(d.ranks)?d.ranks:[],games:d.games||0}; }catch(e){ return {ranks:[],games:0}; }
+}
+function kiLearnTrackHuman(rank){
+  if(!rank||rank<=0) return;
+  const d=_getKiLearn();
+  d.ranks.push(rank);
+  if(d.ranks.length>30) d.ranks=d.ranks.slice(-30);
+  d.games=(d.games||0)+1;
+  try{ localStorage.setItem(_KI_LEARN_KEY,JSON.stringify(d)); }catch(e){}
+}
+function kiGetRollThreshold(){
+  // Schwelle: unter dieser Rank-Grenze rollt die KI aggressiv neu
+  // Standard: 2050000 (= Schock-2 Niveau)
+  const d=_getKiLearn();
+  if(d.ranks.length<4) return 2050000; // zu wenig Daten
+  const avg=d.ranks.reduce((s,r)=>s+r,0)/d.ranks.length;
+  if(avg>=2000000) return 1200000;   // Mensch spielt stark (viele Schock/General) → KI rollt aggressiver
+  if(avg>=800000)  return 1700000;   // Mensch mittelstark → KI etwas risikofreudiger
+  return 2050000;                     // Mensch bleibt bei Zahlen → KI Standardverhalten
 }
 
 
