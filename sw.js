@@ -1,89 +1,75 @@
-// Service Worker — Ingo's Schock Doof
-// Cache-Version IMMER zusammen mit der VERSION-Konstante in index.html hochzählen,
-// sonst bekommen Spieler nach einem Update weiter die alte gecachte Version.
-const CACHE_VERSION = 'v5.61';
-const CACHE_NAME = 'schock-doof-' + CACHE_VERSION;
+// Schock Doof – Service Worker
+// Cache-Name hochzählen → alter Cache wird beim nächsten Start verworfen
+const CACHE_NAME = 'schockdoof-v599';
 
-const CORE_ASSETS = [
+const SHELL_ASSETS = [
+  './',
   './index.html',
   './manifest.json',
   './dice.mp3',
-  './applause.mp3',
-  './beersound.mp3',
-  './Jingle1.mp3',
-  './Jingle2.mp3',
-  './what-a-fuck.mp3',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-192.png',
-  './icon-maskable-512.png',
   './apple-touch-icon.png',
-  './favicon-32.png'
+  './favicon-16.png',
+  './favicon-32.png',
 ];
 
-self.addEventListener('install', (event) => {
+// ── Install: Shell cachen ────────────────────────────────────────────────────
+self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      // einzeln cachen statt addAll, damit ein einzelner fehlender/unerreichbarer
-      // Asset (z. B. noch nicht hochgeladener Sound) die Installation nicht abbricht
-      return Promise.all(
-        CORE_ASSETS.map((url) => cache.add(url).catch(() => {}))
-      );
-    })
+    caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL_ASSETS))
   );
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (event) => {
+// ── Activate: alte Caches löschen ───────────────────────────────────────────
+self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then((keys) =>
+    caches.keys().then(keys =>
       Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        keys
+          .filter(key => key !== CACHE_NAME)
+          .map(key => caches.delete(key))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
+// ── Fetch: Cache-First für Shell, Network-First für Firebase/Spotify ─────────
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
 
-  // Firebase / externe Skripte nie über den Cache ausliefern — die brauchen Live-Netz
-  if (!req.url.startsWith(self.location.origin)) return;
-
-  // HTML-Seite selbst: Network-first, damit Updates schnell ankommen,
-  // mit Cache-Fallback fürs Offline-Spielen.
-  if (req.mode === 'navigate' || req.url.includes('index.html')) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
-    );
+  // Firebase, Spotify, googleapis → immer Netz
+  if (
+    url.hostname.includes('firebaseio.com') ||
+    url.hostname.includes('googleapis.com') ||
+    url.hostname.includes('spotify.com') ||
+    url.hostname.includes('gstatic.com')
+  ) {
+    event.respondWith(fetch(event.request));
     return;
   }
 
-  // Alles andere (Icons, Sounds, Manifest): Cache-first, im Hintergrund auffrischen.
-  // Audio-Elemente fordern mp3s oft per HTTP-Range an (Status 206) — solche Teilantworten
-  // dürfen NICHT in den Cache (die Cache API wirft sonst einen TypeError), daher Status pruefen.
+  // Alles andere: Cache-First
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const fetchPromise = fetch(req)
-        .then((res) => {
-          if (res.ok && res.status === 200) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
+    caches.match(event.request).then(cached => {
+      if (cached) return cached;
+      return fetch(event.request).then(response => {
+        // Nur erfolgreiche Antworten cachen
+        if (response && response.status === 200 && response.type === 'basic') {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+        }
+        return response;
+      });
     })
   );
+});
+
+// ── Messages ─────────────────────────────────────────────────────────────────
+self.addEventListener('message', event => {
+  if (event.data === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+  if (event.data === 'CLEAR_CACHE') {
+    caches.delete(CACHE_NAME);
+  }
 });
