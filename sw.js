@@ -1,6 +1,6 @@
 // Schock Doof – Service Worker
 // Cache-Name hochzählen → alter Cache wird beim nächsten Start verworfen
-const CACHE_NAME = 'schockdoof-v5998';
+const CACHE_NAME = 'schockdoof-v5999';
 
 const SHELL_ASSETS = [
   './',
@@ -20,7 +20,7 @@ self.addEventListener('install', event => {
   self.skipWaiting();
 });
 
-// ── Activate: alte Caches löschen ───────────────────────────────────────────
+// ── Activate: alte Caches löschen + alle Clients neu laden ──────────────────
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
@@ -30,6 +30,8 @@ self.addEventListener('activate', event => {
           .map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then(clients => clients.forEach(c => c.postMessage({ type: 'SW_UPDATED' })))
   );
 });
 
