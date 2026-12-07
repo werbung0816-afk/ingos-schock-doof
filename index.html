@@ -468,7 +468,7 @@ body{-webkit-user-select:none;user-select:none}
    Ein fester Raum. Erster Spieler = Host (Spiel-Engine). Gäste sehen den
    Zustand und senden auf ihrem Zug Signale; der Host wendet sie an.
    ============================================================ */
-const VERSION='v5.998';
+const VERSION='v6.000';
 const P_COLORS=['#ffd400','#53f6ff','#e2231a','#39d98a'];
 function playerColor(i){ return P_COLORS[i%P_COLORS.length]; }
 const TOTAL_LIDS=13;
@@ -1103,7 +1103,7 @@ function _showGameOverOverlay(){
   if(o.extra) h+=`<div class="ovx">${o.extra}</div>`;
   if(o.kind==='handoff') h+=`<div class="ovx" style="color:var(--gold);margin-top:8px">👑 Jetzt die Kaiserrunde — das letzte Spiel!</div>`;
   if(o.showBier) h+=`<div class="ovbier" id="ovBier"></div>`;
-  h+=amHost?`<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Neues Spiel'}</button>`:`<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
+  h+=amHost?`<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Weiter'}</button>`:`<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
   ov.innerHTML=h; ov.classList.add('on');
   if(o.showBier) renderBier('ovBier');
   const nb=$('ovNew'); if(nb) nb.addEventListener('click',()=>{ if(amHost) newGameHost(); });
@@ -1296,7 +1296,7 @@ function renderOverlays(){
     if(o.extra) h+=`<div class="ovx">${o.extra}</div>`;
     if(o.kind==='handoff') h+=`<div class="ovx" style="color:var(--gold);margin-top:8px">👑 Jetzt die Kaiserrunde — das letzte Spiel!</div>`;
     if(o.showBier) h+=`<div class="ovbier" id="ovBier"></div>`;
-    h+= amHost ? `<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Neues Spiel'}</button>` : `<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
+    h+= amHost ? `<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Weiter'}</button>` : `<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
     ov.innerHTML=h; ov.classList.add('on'); if(o.showBier) renderBier('ovBier');
     const nb=$('ovNew'); if(nb)nb.addEventListener('click',()=>{ if(amHost)newGameHost(); });
   } else if(G&&G.phase==='notice'&&G.notice){
@@ -1676,6 +1676,73 @@ function kiGetRollThreshold(){
 }
 
 
+// === Best of 5 Rematch ===
+var _rematchPlayers=[], _rematchScores={};
+function _checkSessReset(){
+  if(!G||!G.players) return;
+  var realNow=G.players.filter(function(p){return !p.isAI&&!p.left;}).map(function(p){return p.name;}).sort().join('|');
+  var prev=''; try{ var d=JSON.parse(localStorage.getItem(_SESS_KEY)||'null'); if(d&&d.players) prev=d.players; }catch(e){}
+  if(prev&&prev!==realNow){ try{ localStorage.removeItem(_SESS_KEY); }catch(e){} }
+  try{ var d2=_getSess(); d2.players=realNow; localStorage.setItem(_SESS_KEY,JSON.stringify(d2)); }catch(e){}
+}
+function showRematchOverlay(scorePlayers,sc){
+  _rematchPlayers=scorePlayers; _rematchScores=sc;
+  var winner=scorePlayers.find(function(p){return (sc[p.name]||0)>=3;});
+  var score=scorePlayers.map(function(p){return sc[p.name]||0;}).join(':');
+  var ov=document.getElementById('rematchOverlay');
+  if(!ov) return;
+  ov.innerHTML='<div class="rm-title">🏆 '+(winner?winner.name+' gewinnt!':'Ende!')+'</div>'
+    +'<div class="rm-score">Best of 5 — '+score+'</div>'
+    +'<div class="rm-btns">'
+    +'<button class="rm-btn yes" id="rmYes" title="Nochmal">👍</button>'
+    +'<button class="rm-btn no" id="rmNo" title="Nein">❌</button>'
+    +'</div>'
+    +'<div class="rm-votes" id="rmVoteBox"></div>'
+    +'<div class="rm-waiting" id="rmWaiting">Warte auf Antwort …</div>';
+  ov.classList.add('on');
+  if(ONLINE){ try{ ROOM.child('rematch').remove(); }catch(e){} }
+  document.getElementById('rmYes').addEventListener('click',function(){ castRematchVote('yes'); });
+  document.getElementById('rmNo').addEventListener('click',function(){ castRematchVote('no'); });
+  renderRematchVotes(null);
+}
+function castRematchVote(v){
+  var yb=document.getElementById('rmYes'),nb=document.getElementById('rmNo');
+  if(yb) yb.classList.toggle('voted',v==='yes');
+  if(nb) nb.classList.toggle('voted',v==='no');
+  var entry={}; entry[myName]=v;
+  if(ONLINE){ try{ ROOM.child('rematch').update(entry); }catch(e){} }
+  else { renderRematchVotes(entry); }
+}
+function renderRematchVotes(votes){
+  var box=document.getElementById('rmVoteBox');
+  var wait=document.getElementById('rmWaiting');
+  if(!box) return;
+  if(!votes||!_rematchPlayers.length){ box.innerHTML=''; return; }
+  var html='';
+  _rematchPlayers.forEach(function(p){
+    var ans=votes[p.name];
+    var icon=ans==='yes'?'👍':ans==='no'?'❌':'';
+    html+='<div class="rm-vote-slot"><div class="rm-pname">'+p.name+'</div><div class="rm-pans">'+icon+'</div></div>';
+  });
+  box.innerHTML=html;
+  var allVoted=_rematchPlayers.every(function(p){return votes[p.name];});
+  var anyNo=_rematchPlayers.some(function(p){return votes[p.name]==='no';});
+  var allYes=_rematchPlayers.every(function(p){return votes[p.name]==='yes';});
+  if(wait) wait.textContent=allVoted?'':(Object.keys(votes).length+' / '+_rematchPlayers.length+' haben geantwortet');
+  if(allYes){
+    if(ONLINE){ try{ ROOM.child('rematch').remove(); }catch(e){} }
+    try{ localStorage.removeItem(_SESS_KEY); }catch(e){}
+    document.getElementById('rematchOverlay').classList.remove('on');
+    if(amHost){ setTimeout(function(){ newGameHost(); },400); }
+  } else if(anyNo&&allVoted){
+    if(ONLINE){ try{ ROOM.child('rematch').remove(); }catch(e){} }
+    setTimeout(function(){
+      document.getElementById('rematchOverlay').classList.remove('on');
+      showScreen('lobby');
+    },1200);
+  }
+}
+
 // Ingo Score-Kommentare
 var _INGO_USED='sd_ingo_used';
 function _getUsed(){
@@ -1732,6 +1799,9 @@ function showIngoScore(players,ingoPlays){
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+    navigator.serviceWorker.addEventListener('message', e => {
+      if(e.data && e.data.type==='SW_UPDATED') window.location.reload();
+    });
   });
 }
 
