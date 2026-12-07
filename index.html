@@ -468,7 +468,7 @@ body{-webkit-user-select:none;user-select:none}
    Ein fester Raum. Erster Spieler = Host (Spiel-Engine). Gäste sehen den
    Zustand und senden auf ihrem Zug Signale; der Host wendet sie an.
    ============================================================ */
-const VERSION='v6.001';
+const VERSION='v6.002';
 const P_COLORS=['#ffd400','#53f6ff','#e2231a','#39d98a'];
 function playerColor(i){ return P_COLORS[i%P_COLORS.length]; }
 const TOTAL_LIDS=13;
@@ -805,7 +805,7 @@ function startMatch(){
   const pool=AI_POOL.filter(n=>!humanNames.includes(n.toLowerCase())).sort(()=>Math.random()-.5);
   for(const n of pool){ if(players.length+aiNames.length>=seatCount)break; aiNames.push(n); }
   let ai=0; while(players.length<seatCount){ players.push({name:aiNames[ai++]||('KI '+(players.length+1)),isAI:true,cid:null}); }
-  G=freshG(players); showScreen('game'); updateKaiser(); startRecovery(); runLaden();
+  _checkSessReset(players); G=freshG(players); showScreen('game'); updateKaiser(); startRecovery(); runLaden();
 }
 
 /* ---------- Laden (Host) ---------- */
@@ -1678,9 +1678,10 @@ function kiGetRollThreshold(){
 
 // === Best of 5 Rematch ===
 var _rematchPlayers=[], _rematchScores={};
-function _checkSessReset(){
-  if(!G||!G.players) return;
-  var realNow=G.players.filter(function(p){return !p.isAI&&!p.left;}).map(function(p){return p.name;}).sort().join('|');
+function _checkSessReset(overridePlayers){
+  var pl=overridePlayers||(G&&G.players);
+  if(!pl) return;
+  var realNow=pl.filter(function(p){return !p.isAI&&!p.left;}).map(function(p){return p.name;}).sort().join('|');
   var prev=''; try{ var d=JSON.parse(localStorage.getItem(_SESS_KEY)||'null'); if(d&&d.players) prev=d.players; }catch(e){}
   if(prev!==realNow){ try{ localStorage.removeItem(_SESS_KEY); }catch(e){} }
   try{ var d2=_getSess(); d2.players=realNow; localStorage.setItem(_SESS_KEY,JSON.stringify(d2)); }catch(e){}
