@@ -339,7 +339,10 @@ body{-webkit-user-select:none;user-select:none}
 #rematchOverlay.on{display:flex}
 .rm-title{font-size:clamp(1.6rem,8vw,2.4rem);font-weight:900;color:var(--gold);text-align:center}
 .rm-score{font-size:clamp(1rem,5vw,1.4rem);color:rgba(255,255,255,.75);text-align:center}
-.rm-btns{display:flex;gap:16px;margin-top:8px}
+.rm-question{font-size:clamp(1.1rem,5.5vw,1.5rem);color:#fff;font-weight:700;text-align:center;margin-top:-4px}
+.rm-btns{display:flex;gap:28px;margin-top:8px;align-items:flex-start}
+.rm-btn-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.rm-btn-lbl{font-size:clamp(.75rem,3.5vw,.95rem);color:rgba(255,255,255,.7);text-align:center;max-width:110px;line-height:1.3}
 .rm-btn{width:80px;height:80px;border-radius:50%;border:3px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);font-size:2.2rem;cursor:pointer;display:grid;place-items:center;transition:transform .15s,background .15s}
 .rm-btn:active{transform:scale(.92)}
 .rm-btn.yes{border-color:var(--ok)}
@@ -469,7 +472,7 @@ body{-webkit-user-select:none;user-select:none}
    Ein fester Raum. Erster Spieler = Host (Spiel-Engine). Gäste sehen den
    Zustand und senden auf ihrem Zug Signale; der Host wendet sie an.
    ============================================================ */
-const VERSION='v6.004';
+const VERSION='v6.005';
 const P_COLORS=['#ffd400','#53f6ff','#e2231a','#39d98a'];
 function playerColor(i){ return P_COLORS[i%P_COLORS.length]; }
 const TOTAL_LIDS=13;
@@ -1717,9 +1720,10 @@ function showRematchOverlay(scorePlayers,sc){
   if(!ov) return;
   ov.innerHTML='<div class="rm-title">🏆 '+(winner?winner.name+' gewinnt!':'Ende!')+'</div>'
     +'<div class="rm-score">Best of 5 — '+score+'</div>'
+    +'<div class="rm-question">Nochmal spielen?</div>'
     +'<div class="rm-btns">'
-    +'<button class="rm-btn yes" id="rmYes" title="Nochmal">👍</button>'
-    +'<button class="rm-btn no" id="rmNo" title="Nein">❌</button>'
+    +'<div class="rm-btn-wrap"><button class="rm-btn yes" id="rmYes">👍</button><div class="rm-btn-lbl">Gerne!</div></div>'
+    +'<div class="rm-btn-wrap"><button class="rm-btn no" id="rmNo">❌</button><div class="rm-btn-lbl">Lieber morgen wieder!</div></div>'
     +'</div>'
     +'<div class="rm-votes" id="rmVoteBox"></div>'
     +'<div class="rm-waiting" id="rmWaiting">Warte auf Antwort …</div>';
