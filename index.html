@@ -468,7 +468,7 @@ body{-webkit-user-select:none;user-select:none}
    Ein fester Raum. Erster Spieler = Host (Spiel-Engine). Gäste sehen den
    Zustand und senden auf ihrem Zug Signale; der Host wendet sie an.
    ============================================================ */
-const VERSION='v6.002';
+const VERSION='v6.003';
 const P_COLORS=['#ffd400','#53f6ff','#e2231a','#39d98a'];
 function playerColor(i){ return P_COLORS[i%P_COLORS.length]; }
 const TOTAL_LIDS=13;
@@ -1038,6 +1038,16 @@ function onGameComplete(loserIdx,extra,isDoubleLoss){
   setTimeout(()=>{ _ensureOverlay(); }, 1800);
 }
 function newGameHost(){ _gameOverConfirmed=false; if(!amHost)return;
+  // Bo5 bereits entschieden? → Rematch-Overlay zeigen statt neues Spiel
+  { var _sc=_getSess().scores;
+    var _spl=G&&G.players?G.players.filter(function(p){return !p.left;}):[];
+    var _isBo5=localStorage.getItem('sd_sess_show')!=='0';
+    var _maxW=_spl.reduce(function(mx,p){return Math.max(mx,_sc[p.name]||0);},0);
+    if(_isBo5&&_maxW>=3){
+      if(!G._rematchShown){ G._rematchShown=true; showRematchOverlay(_spl,_sc); }
+      return;
+    }
+  }
   // Session-Reset wenn neue Spieler-Kombination (z.B. KI→Mensch)
   _checkSessReset();
   // Verlierer des Finales legt vor — vor dem Reset merken
@@ -1103,7 +1113,13 @@ function _showGameOverOverlay(){
   if(o.extra) h+=`<div class="ovx">${o.extra}</div>`;
   if(o.kind==='handoff') h+=`<div class="ovx" style="color:var(--gold);margin-top:8px">👑 Jetzt die Kaiserrunde — das letzte Spiel!</div>`;
   if(o.showBier) h+=`<div class="ovbier" id="ovBier"></div>`;
-  h+=amHost?`<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Weiter'}</button>`:`<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
+  { var _ovSc=_getSess().scores;
+    var _ovSpl=G&&G.players?G.players.filter(function(p){return !p.left;}):[];
+    var _ovBo5Done=localStorage.getItem('sd_sess_show')!=='0'&&_ovSpl.reduce(function(mx,p){return Math.max(mx,_ovSc[p.name]||0);},0)>=3;
+    if(!_ovBo5Done){
+      h+=amHost?`<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Weiter'}</button>`:`<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
+    }
+  }
   ov.innerHTML=h; ov.classList.add('on');
   if(o.showBier) renderBier('ovBier');
   const nb=$('ovNew'); if(nb) nb.addEventListener('click',()=>{ if(amHost) newGameHost(); });
@@ -1296,7 +1312,13 @@ function renderOverlays(){
     if(o.extra) h+=`<div class="ovx">${o.extra}</div>`;
     if(o.kind==='handoff') h+=`<div class="ovx" style="color:var(--gold);margin-top:8px">👑 Jetzt die Kaiserrunde — das letzte Spiel!</div>`;
     if(o.showBier) h+=`<div class="ovbier" id="ovBier"></div>`;
-    h+= amHost ? `<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Weiter'}</button>` : `<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
+    { var _roSc=_getSess().scores;
+      var _roSpl=G&&G.players?G.players.filter(function(p){return !p.left;}):[];
+      var _roBo5Done=localStorage.getItem('sd_sess_show')!=='0'&&_roSpl.reduce(function(mx,p){return Math.max(mx,_roSc[p.name]||0);},0)>=3;
+      if(!_roBo5Done){
+        h+= amHost ? `<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Weiter'}</button>` : `<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
+      }
+    }
     ov.innerHTML=h; ov.classList.add('on'); if(o.showBier) renderBier('ovBier');
     const nb=$('ovNew'); if(nb)nb.addEventListener('click',()=>{ if(amHost)newGameHost(); });
   } else if(G&&G.phase==='notice'&&G.notice){
