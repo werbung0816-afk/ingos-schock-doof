@@ -474,7 +474,7 @@ body{-webkit-user-select:none;user-select:none}
    Ein fester Raum. Erster Spieler = Host (Spiel-Engine). Gäste sehen den
    Zustand und senden auf ihrem Zug Signale; der Host wendet sie an.
    ============================================================ */
-const VERSION='v6.008';
+const VERSION='v6.009';
 const P_COLORS=['#ffd400','#53f6ff','#e2231a','#39d98a'];
 function playerColor(i){ return P_COLORS[i%P_COLORS.length]; }
 const TOTAL_LIDS=13;
@@ -1678,7 +1678,11 @@ function _getSess(){
 }
 function addSessWin(name){
   if(!name||isTestName(name)) return;
-  const d=_getSess(); d.scores[name]=(d.scores[name]||0)+1;
+  const d=_getSess();
+  // players-Feld aus vorhandenem Eintrag retten (falls _getSess() es nicht mitgibt)
+  try{ var _raw=JSON.parse(localStorage.getItem(_SESS_KEY)||'null');
+    if(_raw&&_raw.players&&!d.players) d.players=_raw.players; }catch(e){}
+  d.scores[name]=(d.scores[name]||0)+1;
   try{ localStorage.setItem(_SESS_KEY,JSON.stringify(d)); }catch(e){}
 }
 
