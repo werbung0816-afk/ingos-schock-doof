@@ -1028,7 +1028,12 @@ function onGameComplete(loserIdx,extra,isDoubleLoss){
   if(G.kaiserrunde){ G.kaiserGamesPlayed++; if(G.kaiserGamesPlayed===1)kind='handoff'; else if(G.kaiserGamesPlayed>=2)kind='final'; }
   G.phase=(kind==='final')?'kaiserover':'gameover';
   const winnerIdx=G.players.reduce((best,_,i)=>i!==loserIdx?i:best,-1);
-  if(winnerIdx>=0&&!isTestName(G.players[winnerIdx].name)) addSessWin(G.players[winnerIdx].name);
+  // Bugfix: bei 3-4 Spielern lieferte reduce() nur den LETZTEN Nicht-Verlierer im Array zurück,
+  // wodurch z.B. der menschliche Spieler seinen Best-of-5-Punkt nie gezählt bekam, wenn er
+  // nicht zufällig der letzte Eintrag in G.players war. Jetzt bekommt JEDER Nicht-Verlierer
+  // (außer Testnamen und Spielern, die das Spiel verlassen haben) seinen Punkt gutgeschrieben —
+  // konsistent mit der x:y:z-Anzeige, die ja auch die Scores mehrerer Spieler parallel führt.
+  G.players.forEach(function(p,i){ if(i!==loserIdx&&!p.left&&!isTestName(p.name)) addSessWin(p.name); });
   // KI-Lernmodul: menschlichen Spielstil aufzeichnen
   const _humanIdx=G.players.findIndex(p=>!p.isAI);
   if(_humanIdx>=0&&G.playerStates[_humanIdx]&&G.playerStates[_humanIdx].combo){
