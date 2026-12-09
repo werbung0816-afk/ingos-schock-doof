@@ -474,7 +474,7 @@ body{-webkit-user-select:none;user-select:none}
    Ein fester Raum. Erster Spieler = Host (Spiel-Engine). Gäste sehen den
    Zustand und senden auf ihrem Zug Signale; der Host wendet sie an.
    ============================================================ */
-const VERSION='v6.010';
+const VERSION='v6.012';
 const P_COLORS=['#ffd400','#53f6ff','#e2231a','#39d98a'];
 function playerColor(i){ return P_COLORS[i%P_COLORS.length]; }
 const TOTAL_LIDS=13;
@@ -581,7 +581,7 @@ function playSoundCue(cue){
   else if(cue.type==='gameover'||cue.type==='kaiserover') playChain([jingle2Audio,applauseAudio,beerAudio]);
   // Gäste: Score vom Host synchronisieren + Ingo-Kommentar
   if(cue.type==='gameover'||cue.type==='kaiserover'||cue.type==='doubleloss'){
-    if(cue.sessScores&&cue.sessDate){
+    if(!ONLINE&&cue.sessScores&&cue.sessDate){
       try{
         var _ex=JSON.parse(localStorage.getItem(_SESS_KEY)||'null');
         var _pl=(_ex&&_ex.players)||'';
@@ -685,6 +685,9 @@ function enterRoom(){
   if(ONLINE) try{ ROOM.off(); }catch(e){} // alte Listener vor erneutem Beitritt abmelden
   myName=($('nameInput').value||'Spieler').trim(); seatCount=lobbyCount; G=null; roomEnteredAt=Date.now(); _lastCueTs=Date.now(); _lastChatTs=Date.now(); _confirmedPlayer=false;
   if(ONLINE) try{ ROOM.child('chat').on('value',function(cs){ var msg=cs.val(); if(msg&&msg.ts>_lastChatTs){ _lastChatTs=msg.ts; showChatMsg(msg.sender,msg.text); } }); }catch(ex){}
+  _SESS_CACHE=null; _SESS_LOADED=false; _SHOW_VAL=null; _rmShownKey='';
+  if(ONLINE) try{ ROOM.child('sessShow').on('value',function(sh){ var v=sh.val(); _SHOW_VAL=(v===null||v===undefined)?null:(v!==0&&v!==false); if(G&&curScreen==='game'){ try{ renderPhase(); }catch(e){} } }); }catch(ex){}
+  if(ONLINE) try{ ROOM.child('sessScore').on('value',function(ss){ _SESS_CACHE=ss.val()||null; _SESS_LOADED=true; if(G&&curScreen==='game'){ try{ renderPhase(); }catch(e){} } }); }catch(ex){}
   if(ONLINE) try{ ROOM.child('rematch').on('value',function(rs){ var v=rs.val(); renderRematchVotes(v); }); }catch(ex){}
   try{ if(myName&&myName!=='Spieler') localStorage.setItem('schock_name',myName); }catch(e){}
   showScreen('waiting');
@@ -1056,10 +1059,10 @@ function newGameHost(){ _gameOverConfirmed=false; if(!amHost)return;
   // Bo5 bereits entschieden? → Rematch-Overlay zeigen statt neues Spiel
   { var _sc=_getSess().scores;
     var _spl=G&&G.players?G.players.filter(function(p){return !p.left;}):[];
-    var _isBo5=localStorage.getItem('sd_sess_show')!=='0';
+    var _isBo5=_sessShowOn();
     var _maxW=_spl.reduce(function(mx,p){return Math.max(mx,_sc[p.name]||0);},0);
     if(_isBo5&&_maxW>=3){
-      if(!G._rematchShown){ G._rematchShown=true; showRematchOverlay(_spl,_sc); }
+      var _rk2=JSON.stringify(_sc); if(_rmShownKey!==_rk2){ _rmShownKey=_rk2; showRematchOverlay(_spl,_sc); }
       return;
     }
   }
@@ -1130,7 +1133,7 @@ function _showGameOverOverlay(){
   if(o.showBier) h+=`<div class="ovbier" id="ovBier"></div>`;
   { var _ovSc=_getSess().scores;
     var _ovSpl=G&&G.players?G.players.filter(function(p){return !p.left;}):[];
-    var _ovBo5Done=localStorage.getItem('sd_sess_show')!=='0'&&_ovSpl.reduce(function(mx,p){return Math.max(mx,_ovSc[p.name]||0);},0)>=3;
+    var _ovBo5Done=_sessShowOn()&&_ovSpl.reduce(function(mx,p){return Math.max(mx,_ovSc[p.name]||0);},0)>=3;
     if(!_ovBo5Done){
       h+=amHost?`<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Weiter'}</button>`:`<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
     }
@@ -1217,7 +1220,7 @@ function renderPhase(){ renderMitteBox(); let l='1. Hälfte'; if(G.half===2)l='2
   // #4 Spielzähler
   var sb=document.getElementById('sessScoreBox');
   if(sb){
-    var show=localStorage.getItem('sd_sess_show')!=='0';
+    var show=_sessShowOn();
     var bx=document.getElementById('sessBox'); if(bx) bx.textContent=show?'✓':'';
     if(show&&G){
       var sc=_getSess().scores;
@@ -1226,14 +1229,14 @@ function renderPhase(){ renderMitteBox(); let l='1. Hälfte'; if(G.half===2)l='2
       var scorePlayers=allPl.filter(function(p){return !p.left;});
       scorePlayers.sort(function(a,b){if(a.name===hostName)return -1;if(b.name===hostName)return 1;return 0;});
       if(scorePlayers.length>0){
-        var isBo5=localStorage.getItem('sd_sess_show')!=='0';
+        var isBo5=_sessShowOn();
         var maxWins=scorePlayers.reduce(function(mx,p){return Math.max(mx,sc[p.name]||0);},0);
         var bo5Done=isBo5&&maxWins>=3;
         var txt=scorePlayers.slice(0,3).map(function(p){return (sc[p.name]||0);}).join(':');
         if(bo5Done){
           var winnerP=scorePlayers.find(function(p){return (sc[p.name]||0)>=3;});
           sb.textContent=txt+' 🏆';
-          if(G&&G.phase==='gameover'&&!G._rematchShown){ G._rematchShown=true; showRematchOverlay(scorePlayers,sc); }
+          var _rk=JSON.stringify(sc); if(G&&G.phase==='gameover'&&_rmShownKey!==_rk){ _rmShownKey=_rk; showRematchOverlay(scorePlayers,sc); }
         } else { sb.textContent=txt; }
       } else { sb.textContent=''; }
     } else { sb.textContent=''; }
@@ -1329,7 +1332,7 @@ function renderOverlays(){
     if(o.showBier) h+=`<div class="ovbier" id="ovBier"></div>`;
     { var _roSc=_getSess().scores;
       var _roSpl=G&&G.players?G.players.filter(function(p){return !p.left;}):[];
-      var _roBo5Done=localStorage.getItem('sd_sess_show')!=='0'&&_roSpl.reduce(function(mx,p){return Math.max(mx,_roSc[p.name]||0);},0)>=3;
+      var _roBo5Done=_sessShowOn()&&_roSpl.reduce(function(mx,p){return Math.max(mx,_roSc[p.name]||0);},0)>=3;
       if(!_roBo5Done){
         h+= amHost ? `<button class="btn" id="ovNew" style="max-width:280px;margin-top:14px">${o.kind==='handoff'?'Kaiserrunde starten 👑':'Weiter'}</button>` : `<div class="ovx" style="margin-top:14px;opacity:.7">⏳ Host startet das nächste Spiel …</div>`;
       }
@@ -1441,8 +1444,7 @@ document.addEventListener('click',e=>{
 });
 var _st=document.getElementById('sessToggle');
 if(_st) _st.addEventListener('click',function(){
-  var cur=localStorage.getItem('sd_sess_show')!=='0';
-  localStorage.setItem('sd_sess_show',cur?'0':'1');
+  _sessShowSet(!_sessShowOn());
   renderPhase();
 });
 
@@ -1673,22 +1675,48 @@ function guestDiceAnim(){
   });
 }
 
+// Anzeige-Schalter "Spielzähler": im Raum für alle Geräte gleich (Firebase), sonst lokal
+var _SHOW_VAL=null;
+function _sessShowOn(){
+  if(ONLINE&&_SHOW_VAL!==null) return _SHOW_VAL;
+  return localStorage.getItem('sd_sess_show')!=='0';
+}
+function _sessShowSet(on){
+  _SHOW_VAL=ONLINE?on:null;
+  try{ localStorage.setItem('sd_sess_show',on?'1':'0'); }catch(e){}
+  if(ONLINE){ try{ ROOM.child('sessShow').set(on?1:0); }catch(e){} }
+}
 // Tageszähler (Session-Score)
 const _SESS_KEY='sd_sess_score';
+// Punktestand liegt in Firebase (ROOM/sessScore), damit ALLE Geräte denselben Stand sehen.
+// _SESS_CACHE = zuletzt bekannter Stand aus Firebase; localStorage dient nur als Offline-Fallback.
+var _SESS_CACHE=null, _SESS_LOADED=false;
+function _sessToday(){ return new Date().toISOString().slice(0,10); }
 function _getSess(){
+  var today=_sessToday();
+  if(ONLINE&&_SESS_LOADED){
+    if(_SESS_CACHE&&_SESS_CACHE.date===today){ if(!_SESS_CACHE.scores) _SESS_CACHE.scores={}; return _SESS_CACHE; }
+    return {date:today,scores:{}};
+  }
   try{ const d=JSON.parse(localStorage.getItem(_SESS_KEY)||'null');
-    const today=new Date().toISOString().slice(0,10);
-    if(d&&d.date===today) return d;
+    if(d&&d.date===today){ if(!d.scores) d.scores={}; return d; }
     return {date:today,scores:{}}; }catch(e){ return {date:'',scores:{}}; }
+}
+function _sessSave(d){
+  _SESS_CACHE=d; if(ONLINE) _SESS_LOADED=true;
+  try{ localStorage.setItem(_SESS_KEY,JSON.stringify(d)); }catch(e){}
+  if(ONLINE&&amHost){ try{ ROOM.child('sessScore').set(d); }catch(e){ console.warn('sessScore:',e); } }
+}
+function _sessClear(){
+  _SESS_CACHE=null; if(ONLINE) _SESS_LOADED=true;
+  try{ localStorage.removeItem(_SESS_KEY); }catch(e){}
+  if(ONLINE&&amHost){ try{ ROOM.child('sessScore').remove(); }catch(e){} }
 }
 function addSessWin(name){
   if(!name||isTestName(name)) return;
   const d=_getSess();
-  // players-Feld aus vorhandenem Eintrag retten (falls _getSess() es nicht mitgibt)
-  try{ var _raw=JSON.parse(localStorage.getItem(_SESS_KEY)||'null');
-    if(_raw&&_raw.players&&!d.players) d.players=_raw.players; }catch(e){}
   d.scores[name]=(d.scores[name]||0)+1;
-  try{ localStorage.setItem(_SESS_KEY,JSON.stringify(d)); }catch(e){}
+  _sessSave(d);
 }
 
 // === KI-Lernmodul: merkt sich menschliche Spielstärke ===
@@ -1718,14 +1746,14 @@ function kiGetRollThreshold(){
 
 
 // === Best of 5 Rematch ===
-var _rematchPlayers=[], _rematchScores={};
+var _rematchPlayers=[], _rematchScores={}, _rmShownKey='';
 function _checkSessReset(overridePlayers){
   var pl=overridePlayers||(G&&G.players);
   if(!pl) return;
   var realNow=pl.filter(function(p){return !p.isAI&&!p.left;}).map(function(p){return p.name;}).sort().join('|');
-  var prev=''; try{ var d=JSON.parse(localStorage.getItem(_SESS_KEY)||'null'); if(d&&d.players) prev=d.players; }catch(e){}
-  if(prev!==realNow){ try{ localStorage.removeItem(_SESS_KEY); }catch(e){} }
-  try{ var d2=_getSess(); d2.players=realNow; localStorage.setItem(_SESS_KEY,JSON.stringify(d2)); }catch(e){}
+  var prev=(_getSess().players)||'';
+  if(prev!==realNow) _sessClear();
+  var d2=_getSess(); d2.players=realNow; _sessSave(d2);
 }
 function showRematchOverlay(scorePlayers,sc){
   _rematchPlayers=scorePlayers; _rematchScores=sc;
@@ -1744,7 +1772,7 @@ function showRematchOverlay(scorePlayers,sc){
     +'<div class="rm-waiting" id="rmWaiting">Warte auf Antwort …</div>'
     +'<button class="rm-chat-btn" id="rmChatBtn">💬 Chat öffnen</button>';
   ov.classList.add('on');
-  if(ONLINE){ try{ ROOM.child('rematch').remove(); }catch(e){} }
+  if(ONLINE&&amHost){ try{ ROOM.child('rematch').remove(); }catch(e){} }
   document.getElementById('rmYes').addEventListener('click',function(){ castRematchVote('yes'); });
   document.getElementById('rmNo').addEventListener('click',function(){ castRematchVote('no'); });
   var rmCb=document.getElementById('rmChatBtn'); if(rmCb) rmCb.addEventListener('click',function(){ openChatModal(); });
@@ -1785,8 +1813,9 @@ function renderRematchVotes(votes){
   if(wait) wait.textContent=allVoted?'':(Object.keys(votes).length+' / '+_rematchPlayers.length+' haben geantwortet');
   if(allYes){
     if(ONLINE){ try{ ROOM.child('rematch').remove(); }catch(e){} }
-    try{ localStorage.removeItem(_SESS_KEY); }catch(e){}
+    if(amHost) _sessClear();
     document.getElementById('rematchOverlay').classList.remove('on');
+    _rmShownKey='';
     if(amHost){ setTimeout(function(){ newGameHost(); },400); }
   } else if(anyNo&&allVoted){
     if(ONLINE){ try{ ROOM.child('rematch').remove(); }catch(e){} }
