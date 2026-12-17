@@ -635,7 +635,7 @@ function evalDice(dice, throwNum){
 function sortKey(ps){ return ps.combo.rank*1000 - (ps.throwNum||1)*100 - (ps.order||0); }
 
 /* ---------- State ---------- */
-let G=null, SZ={settled:{},games:[]}, recoveryTimer=null, _rolling=false, roomEnteredAt=0, _gameOverConfirmed=false;
+let G=null, SZ={settled:{},games:[]}, recoveryTimer=null, _rolling=false, roomEnteredAt=0, _gameOverConfirmed=false, _pendingSWUpdate=false;
 // Biersammler ist raumübergreifend dauerhaft — daher sofort beim Start laden,
 // unabhängig davon ob/wann ein Raum betreten wird (sonst zeigt das Modal vor
 // dem ersten enterRoom() fälschlich "Noch keine Einträge.")
@@ -806,6 +806,7 @@ function leaveRoom(){
   if(ONLINE) try{ ROOM.child('viewers').child(myName.replace(/[.#$\[\]]/g,'_')).remove(); }catch(e){}
   if(ONLINE){ try{ ROOM.child('presence/'+CID).remove(); ROOM.off(); }catch(e){} }
   amHost=!ONLINE; presence={}; showScreen('lobby');
+  if(_pendingSWUpdate){ window.location.reload(); }
 }
 
 /* ---------- Spielstart (Host) ---------- */
@@ -1468,7 +1469,7 @@ document.addEventListener('visibilitychange',()=>{
   try{ if(typeof firebase!=='undefined'&&firebase.database) firebase.database().goOnline(); }catch(e){}
   // 3) AudioContext reaktivieren (iOS/Android frieren ihn ein)
   try{ if(typeof AudioContext!=='undefined'){ const _ac=new AudioContext(); if(_ac.state==='suspended') _ac.resume(); } }catch(e){}
-  if(!G) return;
+  if(!G){ if(_pendingSWUpdate){ window.location.reload(); } return; }
   // 4) Gast: State frisch lesen
   if(ONLINE && !amHost){
     try{ ROOM.child('state').once('value',s=>{ const raw=s.val();
@@ -1883,7 +1884,13 @@ if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
     navigator.serviceWorker.addEventListener('message', e => {
-      if(e.data && e.data.type==='SW_UPDATED') window.location.reload();
+      if(e.data && e.data.type==='SW_UPDATED'){
+        // Nicht sofort neu laden, wenn gerade eine Partie läuft — sonst geht
+        // der Spielstand verloren, z.B. wenn die App im Hintergrund war
+        // (Anruf, App-Wechsel) und der SW währenddessen aktualisiert hat.
+        if(typeof G!=='undefined' && G){ _pendingSWUpdate=true; }
+        else { window.location.reload(); }
+      }
     });
   });
 }
